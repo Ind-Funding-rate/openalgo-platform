@@ -34,13 +34,23 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: false,
-    chunkSizeWarningLimit: 600,
+    chunkSizeWarningLimit: 900,
     rollupOptions: {
       output: {
         manualChunks: (id) => {
           if (id.includes('node_modules')) {
-            // Core React - most stable, cached long-term
-            if (id.includes('/react-dom/') || id.includes('/react/') || id.includes('/scheduler/')) {
+            // Core React + anything that touches React APIs at module-load time
+            // (recharts/d3 call React.forwardRef as soon as they're evaluated,
+            // so they MUST live in the same chunk as react/react-dom to avoid
+            // a load-order race condition that leaves React undefined).
+            if (
+              id.includes('/react-dom/') ||
+              id.includes('/react/') ||
+              id.includes('/scheduler/') ||
+              id.includes('recharts') ||
+              id.includes('d3-') ||
+              id.includes('react-is')
+            ) {
               return 'vendor-react'
             }
             // Router
@@ -58,10 +68,6 @@ export default defineConfig({
             // Syntax highlighting - only needed on code pages
             if (id.includes('react-syntax-highlighter') || id.includes('prismjs') || id.includes('refractor')) {
               return 'vendor-syntax'
-            }
-            // Charts - only needed on chart pages
-            if (id.includes('recharts') || id.includes('d3-')) {
-              return 'vendor-charts'
             }
           }
         },
